@@ -1,8 +1,0 @@
-{
-  "name": "ATHAR AI | أثر",
-  "description": "منصة نشر محتوى إيماني آلي متعدد المساحات كصدقة جارية — اجعل الخير أثراً لا ينقطع",
-  "requestFramePermissions": [],
-  "majorCapabilities": [
-    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
-  ]
-}
