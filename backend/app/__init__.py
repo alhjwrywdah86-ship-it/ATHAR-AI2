@@ -1,1 +1,1 @@
-# ATHAR AI FastAPI package
+# ATHAR AI2 | منصة — أثر — FastAPI Backend Package

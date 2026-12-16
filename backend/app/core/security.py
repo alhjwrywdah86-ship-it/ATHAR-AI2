@@ -4,15 +4,13 @@ import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
+import bcrypt
 from cryptography.fernet import Fernet, InvalidToken
 from jose import JWTError, jwt
-from passlib.context import CryptContext
 
 from app.core.config import get_settings
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
-
-# Ephemeral process-level keys when env vars are omitted during local sandbox testing
+# Ephemeral process-level keys when env vars are omitted during local testing
 _EPHEMERAL_JWT_SECRET = secrets.token_urlsafe(48)
 _EPHEMERAL_FERNET_KEY = Fernet.generate_key()
 
@@ -37,11 +35,17 @@ def _get_fernet() -> Fernet:
 
 
 def hash_password(password: str) -> str:
-    return pwd_context.hash(password)
+    pw_bytes = password.encode("utf-8")[:72]
+    salt = bcrypt.gensalt()
+    return bcrypt.hashpw(pw_bytes, salt).decode("utf-8")
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    return pwd_context.verify(plain_password, hashed_password)
+    try:
+        pw_bytes = plain_password.encode("utf-8")[:72]
+        return bcrypt.checkpw(pw_bytes, hashed_password.encode("utf-8"))
+    except Exception:
+        return False
 
 
 def create_access_token(subject: str, email: str, full_name: str) -> str:

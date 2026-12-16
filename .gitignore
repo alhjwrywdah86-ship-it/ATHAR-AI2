@@ -1,8 +1,26 @@
-node_modules/
-build/
-dist/
-coverage/
-.DS_Store
-*.log
-.env*
+# Environment & Secrets
+.env
+*.env
 !.env.example
+!backend/.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+
+# Local Databases & Logs
+*.db
+*.sqlite
+*.sqlite3
+data/
+logs/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

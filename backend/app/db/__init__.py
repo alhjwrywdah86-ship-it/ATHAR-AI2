@@ -1,1 +1,1 @@
-# Database models and session management
+# Database models and session helpers

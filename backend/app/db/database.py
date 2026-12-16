@@ -1,25 +1,15 @@
 import json
-from datetime import datetime, timedelta, timezone
 from typing import Generator
 
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
-from app.core.security import encrypt_social_token
-from app.db.models import (
-    Base,
-    ContentItem,
-    PublishLog,
-    PublishSchedule,
-    SocialAccount,
-    VerificationLog,
-    Workspace,
-)
+from app.db.models import Base, ContentItem, VerificationLog, Workspace
 
-REAL_PILOT_PAGE_ID = "1451526404715614"
-REAL_PILOT_PAGE_NAME = "أثر طيب - لا ينقطع"
-LEGACY_DEMO_PAGE_ID = "104829103847100"
+DEFAULT_WORKSPACE_NAME = "مساحة الصدقة الجارية"
+DEFAULT_DEDICATION_NOTE = "اللهم تقبّل هذا العمل واجعله علماً يُنتفع به وأثراً طيباً لا ينقطع"
+DEFAULT_GET_COPY_URL = "https://wa.me/967717763050"
 
 settings = get_settings()
 connect_args = {"check_same_thread": False} if settings.DATABASE_URL.startswith("sqlite") else {}
@@ -36,17 +26,23 @@ def init_db() -> None:
                     row[1]
                     for row in conn.execute(text("PRAGMA table_info(workspaces)")).fetchall()
                 }
+                if "show_deceased_field" not in cols:
+                    conn.execute(text("ALTER TABLE workspaces ADD COLUMN show_deceased_field BOOLEAN NOT NULL DEFAULT 1"))
                 if "deceased_name" not in cols:
                     conn.execute(text("ALTER TABLE workspaces ADD COLUMN deceased_name VARCHAR(180) NOT NULL DEFAULT ''"))
                 if "contact_email" not in cols:
                     conn.execute(text("ALTER TABLE workspaces ADD COLUMN contact_email VARCHAR(255) NOT NULL DEFAULT ''"))
+                if "get_copy_url" not in cols:
+                    conn.execute(text("ALTER TABLE workspaces ADD COLUMN get_copy_url VARCHAR(500) NOT NULL DEFAULT ''"))
         except Exception:
             pass
     else:
         try:
             with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS show_deceased_field BOOLEAN NOT NULL DEFAULT TRUE"))
                 conn.execute(text("ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS deceased_name VARCHAR(180) NOT NULL DEFAULT ''"))
                 conn.execute(text("ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS contact_email VARCHAR(255) NOT NULL DEFAULT ''"))
+                conn.execute(text("ALTER TABLE workspaces ADD COLUMN IF NOT EXISTS get_copy_url VARCHAR(500) NOT NULL DEFAULT ''"))
                 conn.execute(text("ALTER TABLE publish_schedule DROP CONSTRAINT IF EXISTS ck_sched_recurrence"))
                 conn.execute(
                     text(
@@ -66,60 +62,7 @@ def get_db() -> Generator[Session, None, None]:
         db.close()
 
 
-def migrate_legacy_page_bindings(db: Session, workspace_id: str) -> None:
-    """Reassign any schedules/logs tied to legacy demo page 104829103847100 to real page 1451526404715614."""
-    legacy_accounts = (
-        db.query(SocialAccount)
-        .filter(SocialAccount.workspace_id == workspace_id, SocialAccount.page_id == LEGACY_DEMO_PAGE_ID)
-        .all()
-    )
-    real_acc = (
-        db.query(SocialAccount)
-        .filter(SocialAccount.workspace_id == workspace_id, SocialAccount.page_id == REAL_PILOT_PAGE_ID)
-        .first()
-    )
-
-    changed = False
-    if real_acc and (not real_acc.page_name or "وضع المحاكاة" in real_acc.page_name):
-        real_acc.page_name = REAL_PILOT_PAGE_NAME
-        changed = True
-
-    if legacy_accounts:
-        if real_acc:
-            for legacy in legacy_accounts:
-                db.query(PublishSchedule).filter(
-                    PublishSchedule.workspace_id == workspace_id,
-                    PublishSchedule.social_account_id == legacy.id,
-                ).update({"social_account_id": real_acc.id}, synchronize_session=False)
-                db.query(PublishLog).filter(
-                    PublishLog.workspace_id == workspace_id,
-                    PublishLog.social_account_id == legacy.id,
-                ).update({"social_account_id": real_acc.id}, synchronize_session=False)
-                db.delete(legacy)
-                changed = True
-        else:
-            primary = legacy_accounts[0]
-            primary.page_id = REAL_PILOT_PAGE_ID
-            primary.page_name = REAL_PILOT_PAGE_NAME
-            primary.connection_status = "disconnected"
-            primary.encrypted_access_token = encrypt_social_token("PENDING_REAL_PAGE_TOKEN")
-            changed = True
-            for extra in legacy_accounts[1:]:
-                db.query(PublishSchedule).filter(
-                    PublishSchedule.workspace_id == workspace_id,
-                    PublishSchedule.social_account_id == extra.id,
-                ).update({"social_account_id": primary.id}, synchronize_session=False)
-                db.query(PublishLog).filter(
-                    PublishLog.workspace_id == workspace_id,
-                    PublishLog.social_account_id == extra.id,
-                ).update({"social_account_id": primary.id}, synchronize_session=False)
-                db.delete(extra)
-
-    if changed:
-        db.commit()
-
-
-SEED_ITEMS = [
+STARTER_CONTENT_LIBRARY = [
     {
         "category": "quran",
         "title": "فضل الصدقة ومضاعفة الأجر",
@@ -141,6 +84,17 @@ SEED_ITEMS = [
         "verification_status": "verified",
         "notes": "آية قرآنية موثقة بسورة الرعد",
         "reasons": ["نص قرآني مطابق", "مرجع السورة والآية مكتمل"],
+    },
+    {
+        "category": "quran",
+        "title": "الدعاء للمؤمنين والمغفرة",
+        "body_text": "﴿رَبَّنَا اغْفِرْ لَنَا وَلِإِخْوَانِنَا الَّذِينَ سَبَقُونَا بِالْإِيمَانِ وَلَا تَجْعَلْ فِي قُلُوبِنَا غِلًّا لِّلَّذِينَ آمَنُوا رَبَّنَا إِنَّكَ رَءُوفٌ رَّحِيمٌ﴾",
+        "source_reference": "سورة الحشر - الآية 10",
+        "hadith_grade": "",
+        "tags": "الدعاء,المغفرة,القرآن",
+        "verification_status": "verified",
+        "notes": "دعاء قرآني مبارك للراحلين والمؤمنين",
+        "reasons": ["نص قرآني مطابق", "توثيق سورة الحشر الآية 10"],
     },
     {
         "category": "hadith",
@@ -188,13 +142,13 @@ SEED_ITEMS = [
     },
     {
         "category": "athkar_dua",
-        "title": "دعاء للفقيد بالمغفرة والرحمة",
+        "title": "دعاء جامع للمغفرة والرحمة",
         "body_text": "«اللَّهُمَّ اغْفِرْ لَهُ وَارْحَمْهُ، وَعَافِهِ وَاعْفُ عَنْهُ، وَأَكْرِمْ نُزُلَهُ، وَوَسِّعْ مُدْخَلَهُ، وَاغْسِلْهُ بِالْمَاءِ وَالثَّلْجِ وَالْبَرَدِ، وَنَقِّهِ مِنَ الْخَطَايَا كَمَا نَقَّيْتَ الثَّوْبَ الأَبْيَضَ مِنَ الدَّنَسِ».",
         "source_reference": "صحيح مسلم - رقم 963",
         "hadith_grade": "صحيح",
-        "tags": "دعاء للميت,الصدقة الجارية",
+        "tags": "الدعاء,الصدقة الجارية",
         "verification_status": "verified",
-        "notes": "دعاء نبوي مأثور للمتوفى",
+        "notes": "دعاء نبوي مأثور",
         "reasons": ["مخرج في صحيح مسلم رقم 963"],
     },
     {
@@ -205,20 +159,22 @@ SEED_ITEMS = [
         "hadith_grade": "",
         "tags": "الاستغفار,السلف",
         "verification_status": "needs_review",
-        "notes": "يتطلب مراجعة بشرية لتوثيق رقم الأثر",
+        "notes": "يتطلب مراجعة بشرية لتوثيق رقم الأثر قبل النشر",
         "reasons": ["قول منسوب للتابعين ينتظر اعتماد المشرف"],
     },
 ]
 
 
-def seed_pilot_workspace(db: Session, owner_user_id: str, owner_email: str = "") -> Workspace:
-    now = datetime.now(timezone.utc)
+def seed_starter_workspace(db: Session, owner_user_id: str, owner_email: str = "") -> Workspace:
+    """Create a clean white-label starter workspace with verified Islamic content and zero demo accounts/logs."""
     ws = Workspace(
         owner_user_id=owner_user_id,
-        name="أثر طيب | لا ينقطع",
+        name=DEFAULT_WORKSPACE_NAME,
+        show_deceased_field=True,
         deceased_name="",
-        dedication_note="صدقة جارية — اللهم اغفر له وارحمه واجعل هذا العمل خالصاً لوجهك الكريم أثراً طيباً لا ينقطع",
+        dedication_note=DEFAULT_DEDICATION_NOTE,
         contact_email=(owner_email or "").strip().lower(),
+        get_copy_url=DEFAULT_GET_COPY_URL,
         timezone="Asia/Aden",
         engine_status="running",
         daily_post_limit=6,
@@ -226,20 +182,7 @@ def seed_pilot_workspace(db: Session, owner_user_id: str, owner_email: str = "")
     db.add(ws)
     db.flush()
 
-    social = SocialAccount(
-        workspace_id=ws.id,
-        platform="facebook",
-        page_id=REAL_PILOT_PAGE_ID,
-        page_name=REAL_PILOT_PAGE_NAME,
-        encrypted_access_token=encrypt_social_token("PENDING_REAL_PAGE_TOKEN"),
-        token_expires_at=None,
-        connection_status="disconnected",
-    )
-    db.add(social)
-    db.flush()
-
-    seeded_content = []
-    for idx, item in enumerate(SEED_ITEMS):
+    for item in STARTER_CONTENT_LIBRARY:
         c = ContentItem(
             workspace_id=ws.id,
             category=item["category"],
@@ -249,55 +192,22 @@ def seed_pilot_workspace(db: Session, owner_user_id: str, owner_email: str = "")
             hadith_grade=item["hadith_grade"],
             tags=item["tags"],
             verification_status=item["verification_status"],
-            publish_count=1 if idx == 0 else 0,
-            last_published_at=(now - timedelta(hours=4)) if idx == 0 else None,
+            publish_count=0,
+            last_published_at=None,
         )
         db.add(c)
         db.flush()
-        seeded_content.append(c)
 
-        vlog = VerificationLog(
-            workspace_id=ws.id,
-            content_id=c.id,
-            checked_by="athar_verify_ai",
-            status=item["verification_status"],
-            reasons=json.dumps(item["reasons"], ensure_ascii=False),
-            reviewer_notes=item["notes"],
+        db.add(
+            VerificationLog(
+                workspace_id=ws.id,
+                content_id=c.id,
+                checked_by="athar_verify_ai",
+                status=item["verification_status"],
+                reasons=json.dumps(item["reasons"], ensure_ascii=False),
+                reviewer_notes=item["notes"],
+            )
         )
-        db.add(vlog)
-
-    hist_sched = PublishSchedule(
-        workspace_id=ws.id,
-        content_id=seeded_content[0].id,
-        social_account_id=social.id,
-        scheduled_for=now - timedelta(hours=4),
-        recurrence_rule="daily",
-        status="published",
-    )
-    db.add(hist_sched)
-    db.flush()
-
-    db.add(
-        PublishLog(
-            workspace_id=ws.id,
-            schedule_id=hist_sched.id,
-            social_account_id=social.id,
-            platform_post_id=f"{REAL_PILOT_PAGE_ID}_seed_01",
-            status="success",
-            published_at=now - timedelta(hours=4),
-        )
-    )
-
-    db.add(
-        PublishSchedule(
-            workspace_id=ws.id,
-            content_id=seeded_content[2].id,
-            social_account_id=social.id,
-            scheduled_for=now + timedelta(hours=3),
-            recurrence_rule="evening_adhkar",
-            status="pending",
-        )
-    )
 
     db.commit()
     db.refresh(ws)

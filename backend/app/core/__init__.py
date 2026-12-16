@@ -1,1 +1,1 @@
-# Core config and security modules
+# Core configuration and security modules
