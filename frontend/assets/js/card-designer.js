@@ -35,9 +35,10 @@
   };
 
   function wrapLines(ctx, text, maxWidth) {
-    const words = text.trim().split(/\s+/);
+    const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+    if (words.length === 0) return [];
     const lines = [];
-    let current = words[0] || '';
+    let current = words[0];
     for (let i = 1; i < words.length; i++) {
       const candidate = current + ' ' + words[i];
       if (ctx.measureText(candidate).width <= maxWidth) {
@@ -78,10 +79,12 @@
     ctx.font = '700 30px Cairo, Tajawal, sans-serif';
     ctx.fillText(opts.categoryLabel || 'محتوى إيماني', width / 2, 138);
 
+    const scale = Number(opts.fontScale) || 1;
+    const fontSize = Math.round((ratio === '9:16' ? 48 : 42) * scale);
     ctx.fillStyle = pal.text;
-    ctx.font = '600 42px "Noto Naskh Arabic", Cairo, serif';
+    ctx.font = '600 ' + fontSize + 'px "Noto Naskh Arabic", Cairo, serif';
     const lines = wrapLines(ctx, opts.bodyText || '', width - 210);
-    const lineHeight = 72;
+    const lineHeight = Math.round(fontSize * 1.72);
     let y = Math.max(250, height * 0.45 - (lines.length * lineHeight) / 2);
     for (const line of lines) {
       ctx.fillText(line, width / 2, y);
@@ -96,7 +99,7 @@
 
     ctx.fillStyle = pal.muted;
     ctx.font = '600 26px Tajawal, sans-serif';
-    ctx.fillText(opts.footerText || 'صدقة جارية — أثر طيب | لا ينقطع', width / 2, height - 105);
+    ctx.fillText(opts.footerText || 'ATHAR AI2 | منصة — أثر', width / 2, height - 105);
 
     return canvas.toDataURL('image/png');
   }

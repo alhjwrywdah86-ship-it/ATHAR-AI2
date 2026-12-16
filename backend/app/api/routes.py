@@ -24,10 +24,11 @@ from app.core.security import (
     verify_password,
 )
 from app.db.database import (
-    REAL_PILOT_PAGE_NAME,
+    DEFAULT_DEDICATION_NOTE,
+    DEFAULT_GET_COPY_URL,
+    DEFAULT_WORKSPACE_NAME,
     get_db,
-    migrate_legacy_page_bindings,
-    seed_pilot_workspace,
+    seed_starter_workspace,
 )
 from app.db.models import (
     CardDesign,
@@ -61,8 +62,12 @@ ALLOWED_RECURRENCE_RULES = {
     "friday_special",
 }
 
+ALLOWED_CATEGORIES = {"quran", "hadith", "athkar_dua", "sermon_quote", "general"}
+EMAIL_REGEX = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+ARABIC_DIGITS_MAP = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
 
-# --- Pydantic v2 Schemas ---
+
+# --- Pydantic Schemas ---
 class RegisterRequest(BaseModel):
     full_name: str = Field(min_length=2, max_length=150)
     email: str = Field(min_length=5, max_length=255)
@@ -76,18 +81,22 @@ class LoginRequest(BaseModel):
 
 class WorkspaceCreateRequest(BaseModel):
     name: str = ""
+    show_deceased_field: bool = True
     deceased_name: str = ""
     dedication_note: str = ""
     contact_email: str = ""
+    get_copy_url: str = DEFAULT_GET_COPY_URL
     timezone: str = "Asia/Aden"
     daily_post_limit: int = Field(default=6, ge=1, le=50)
 
 
 class WorkspaceUpdateRequest(BaseModel):
     name: Optional[str] = None
+    show_deceased_field: Optional[bool] = None
     deceased_name: Optional[str] = None
     dedication_note: Optional[str] = None
     contact_email: Optional[str] = None
+    get_copy_url: Optional[str] = None
     update_account_email: bool = False
     timezone: Optional[str] = None
     daily_post_limit: Optional[int] = Field(default=None, ge=1, le=50)
@@ -101,6 +110,15 @@ class ContentCreateRequest(BaseModel):
     source_reference: str = ""
     hadith_grade: str = ""
     tags: str = ""
+
+
+class ContentUpdateRequest(BaseModel):
+    category: Optional[str] = None
+    title: Optional[str] = None
+    body_text: Optional[str] = None
+    source_reference: Optional[str] = None
+    hadith_grade: Optional[str] = None
+    tags: Optional[str] = None
 
 
 class BulkImportRequest(BaseModel):
@@ -142,7 +160,7 @@ class SocialTestPostRequest(BaseModel):
     platform: str = "facebook"
     page_id: str = ""
     access_token: str = ""
-    message: str = "أثر طيب - لا ينقطع: رسالة اختبار النشر الآلي عبر منصة أثر"
+    message: str = "منشور تجريبي مباشر عبر منصة ATHAR AI2 | أثر"
 
 
 class ScheduleCreateRequest(BaseModel):
@@ -200,16 +218,45 @@ def get_owned_workspace(
     return ws
 
 
-# --- Health & Auth ---
+def serialize_workspace(ws: Workspace, owner: Optional[User] = None) -> dict:
+    return {
+        "id": ws.id,
+        "owner_user_id": ws.owner_user_id,
+        "name": ws.name or DEFAULT_WORKSPACE_NAME,
+        "show_deceased_field": bool(getattr(ws, "show_deceased_field", True)),
+        "deceased_name": getattr(ws, "deceased_name", "") or "",
+        "dedication_note": ws.dedication_note or "",
+        "contact_email": (getattr(ws, "contact_email", "") or "").strip() or (owner.email if owner else ""),
+        "get_copy_url": (getattr(ws, "get_copy_url", "") or "").strip(),
+        "timezone": ws.timezone or "Asia/Aden",
+        "engine_status": ws.engine_status or "running",
+        "daily_post_limit": ws.daily_post_limit or 6,
+        "created_at": format_utc_iso(ws.created_at),
+    }
+
+
+def sanitize_copy_url(raw_url: str) -> str:
+    clean = (raw_url or "").strip()
+    if not clean:
+        return ""
+    if not re.match(r"^(https?://|mailto:|tel:)", clean, re.IGNORECASE):
+        raise HTTPException(
+            status_code=422,
+            detail="رابط زر «احصل على نسختك الخاصة» يجب أن يبدأ بـ https:// أو http:// أو mailto: أو tel:",
+        )
+    return clean[:500]
+
+
+# --- Health & Concise Cron Tick ---
 @router.get("/health")
 def health_check(db: Session = Depends(get_db)):
     settings = get_settings()
     db.query(func.count(User.id)).scalar()
     return {
         "status": "ok",
+        "service": settings.APP_NAME,
         "database": "connected",
         "ai_provider": settings.AI_PROVIDER,
-        "storage_provider": settings.STORAGE_PROVIDER,
         "meta_graph_version": settings.META_GRAPH_API_VERSION,
         "scheduler": "active",
     }
@@ -229,45 +276,31 @@ async def cron_tick(
         bearer_key = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else ""
         provided = (key or "").strip() or header_key or bearer_key
         if not provided or not secrets.compare_digest(provided, expected_key):
-            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="مفتاح التشغيل الآلي غير صالح")
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Unauthorized cron key")
 
     summary = await run_due_schedules_tick(db)
+    # Ultra-concise JSON (< 200 bytes) for external cron services (e.g., cron-job.org)
     return {
         "ok": True,
         "scheduler": "active",
-        "due": summary.get("due", 0),
-        "published": summary["published"],
-        "failed": summary["failed"],
+        "due": int(summary.get("due", 0)),
+        "published": int(summary.get("published", 0)),
+        "failed": int(summary.get("failed", 0)),
     }
 
 
+# --- Auth ---
 @router.get("/auth/status")
 def auth_status(db: Session = Depends(get_db)):
     cnt = db.query(func.count(User.id)).scalar() or 0
     return {"needsSetup": cnt == 0}
 
 
-EMAIL_REGEX = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
-
-
-def serialize_workspace(ws: Workspace, owner: Optional[User] = None) -> dict:
-    return {
-        "id": ws.id,
-        "owner_user_id": ws.owner_user_id,
-        "name": ws.name,
-        "deceased_name": getattr(ws, "deceased_name", "") or "",
-        "dedication_note": ws.dedication_note or "",
-        "contact_email": (getattr(ws, "contact_email", "") or "").strip() or (owner.email if owner else ""),
-        "timezone": ws.timezone or "Asia/Aden",
-        "engine_status": ws.engine_status or "running",
-        "daily_post_limit": ws.daily_post_limit or 6,
-        "created_at": ws.created_at,
-    }
-
-
 @router.post("/auth/register", status_code=201)
 def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     email = payload.email.strip().lower()
+    if not EMAIL_REGEX.fullmatch(email):
+        raise HTTPException(status_code=422, detail="صيغة البريد الإلكتروني غير صحيحة")
     if db.query(User).filter(User.email == email).first():
         raise HTTPException(status_code=409, detail="البريد الإلكتروني مسجل مسبقاً")
 
@@ -280,14 +313,14 @@ def register(payload: RegisterRequest, db: Session = Depends(get_db)):
     db.commit()
     db.refresh(user)
 
-    pilot_ws = seed_pilot_workspace(db, user.id, user.email)
+    starter_ws = seed_starter_workspace(db, user.id, user.email)
     token = create_access_token(user.id, user.email, user.full_name)
     workspaces = db.query(Workspace).filter(Workspace.owner_user_id == user.id).all()
     return {
         "access_token": token,
         "user": {"id": user.id, "full_name": user.full_name, "email": user.email},
         "workspaces": [serialize_workspace(w, user) for w in workspaces],
-        "active_workspace_id": pilot_ws.id,
+        "active_workspace_id": starter_ws.id,
     }
 
 
@@ -317,7 +350,7 @@ def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     }
 
 
-# --- Workspaces ---
+# --- Workspaces & White-Label Settings ---
 @router.get("/workspaces")
 def list_workspaces(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     rows = db.query(Workspace).filter(Workspace.owner_user_id == user.id).all()
@@ -334,24 +367,27 @@ def create_workspace(
     if len(clean_name) < 2 or len(clean_name) > 180:
         raise HTTPException(status_code=422, detail="يرجى إدخال اسم المساحة (من حرفين إلى 180 حرفاً)")
 
-    clean_deceased = (payload.deceased_name or "").strip()[:180]
+    clean_deceased = (payload.deceased_name or "").strip()[:180] if payload.show_deceased_field else ""
     clean_email = (payload.contact_email or "").strip().lower()
     if clean_email and not EMAIL_REGEX.fullmatch(clean_email):
         raise HTTPException(status_code=422, detail="صيغة البريد الإلكتروني غير صحيحة")
 
+    clean_copy_url = sanitize_copy_url(payload.get_copy_url)
     default_note = (
         f"صدقة جارية على روح {clean_deceased} — اللهم اغفر له وارحمه واجعل هذا العمل خالصاً لوجهك الكريم"
-        if clean_deceased
-        else "صدقة جارية — اللهم تقبّل هذا العمل واجعله أثراً طيباً لا ينقطع"
+        if (payload.show_deceased_field and clean_deceased)
+        else DEFAULT_DEDICATION_NOTE
     )
     clean_note = (payload.dedication_note or "").strip() or default_note
 
     ws = Workspace(
         owner_user_id=user.id,
         name=clean_name,
+        show_deceased_field=bool(payload.show_deceased_field),
         deceased_name=clean_deceased,
         dedication_note=clean_note,
         contact_email=clean_email or user.email,
+        get_copy_url=clean_copy_url,
         timezone=(payload.timezone or "").strip() or "Asia/Aden",
         daily_post_limit=payload.daily_post_limit,
     )
@@ -378,11 +414,17 @@ def update_workspace(
             raise HTTPException(status_code=422, detail="يرجى إدخال اسم المساحة (من حرفين إلى 180 حرفاً)")
         ws.name = clean_name
 
+    if payload.show_deceased_field is not None:
+        ws.show_deceased_field = bool(payload.show_deceased_field)
+
     if payload.deceased_name is not None:
         ws.deceased_name = payload.deceased_name.strip()[:180]
 
     if payload.dedication_note is not None:
         ws.dedication_note = payload.dedication_note.strip()
+
+    if payload.get_copy_url is not None:
+        ws.get_copy_url = sanitize_copy_url(payload.get_copy_url)
 
     new_access_token = None
     if payload.contact_email is not None:
@@ -471,7 +513,6 @@ def get_dashboard(
         or 0
     )
 
-    migrate_legacy_page_bindings(db, ws.id)
     today_start = get_workspace_today_start_utc(ws.timezone)
     pub_today = (
         db.query(func.count(PublishLog.id))
@@ -508,7 +549,7 @@ def get_dashboard(
             "schedule_id": log.schedule_id,
             "social_account_id": log.social_account_id,
             "page_id": social.page_id if social else "",
-            "page_name": (social.page_name if social and social.page_name else REAL_PILOT_PAGE_NAME),
+            "page_name": (social.page_name if social and social.page_name else "صفحة مرتبطة"),
             "platform": social.platform if social else "facebook",
             "content_title": content.title if content else None,
             "recurrence_rule": sched.recurrence_rule if sched else None,
@@ -557,7 +598,7 @@ async def engine_control(
     if action in {"start", "resume"}:
         ws.engine_status = "running"
         db.commit()
-        await run_due_schedules_tick(db)
+        await run_due_schedules_tick(db, workspace_id=ws.id)
         return {"engine_status": "running", "message": "تم تشغيل محرك النشر الآلي"}
     if action == "pause":
         ws.engine_status = "paused"
@@ -580,7 +621,7 @@ async def engine_control(
             ok, _, _ = await execute_schedule_item(db, row.id, bypass_engine_check=True)
             if ok:
                 succeeded += 1
-        return {"retried": len(failed), "succeeded": succeeded, "message": f"تمت إعادة محاولة {len(failed)} مهمة"}
+        return {"retried": len(failed), "succeeded": succeeded, "message": f"تمت إعادة محاولة {len(failed)} مهمة ونجح {succeeded}"}
     raise HTTPException(status_code=400, detail="أمر المحرك غير معروف")
 
 
@@ -604,6 +645,7 @@ def list_content(
             (ContentItem.title.ilike(pat))
             | (ContentItem.body_text.ilike(pat))
             | (ContentItem.source_reference.ilike(pat))
+            | (ContentItem.tags.ilike(pat))
         )
     return {"items": query.order_by(desc(ContentItem.created_at)).all()}
 
@@ -614,8 +656,9 @@ async def create_content(
     ws: Workspace = Depends(get_owned_workspace),
     db: Session = Depends(get_db),
 ):
+    clean_cat = payload.category if payload.category in ALLOWED_CATEGORIES else "general"
     verif = await run_athar_verify(
-        payload.category,
+        clean_cat,
         payload.title,
         payload.body_text,
         payload.source_reference,
@@ -623,7 +666,7 @@ async def create_content(
     )
     item = ContentItem(
         workspace_id=ws.id,
-        category=payload.category,
+        category=clean_cat,
         title=payload.title.strip(),
         body_text=payload.body_text.strip(),
         source_reference=payload.source_reference.strip(),
@@ -648,6 +691,53 @@ async def create_content(
     return {"item": item, "verification": verif}
 
 
+@router.patch("/workspaces/{workspace_id}/content/{content_id}")
+async def update_content(
+    content_id: str,
+    payload: ContentUpdateRequest,
+    ws: Workspace = Depends(get_owned_workspace),
+    db: Session = Depends(get_db),
+):
+    item = (
+        db.query(ContentItem)
+        .filter(ContentItem.id == content_id, ContentItem.workspace_id == ws.id)
+        .first()
+    )
+    if not item:
+        raise HTTPException(status_code=404, detail="العنصر غير موجود")
+
+    if payload.category is not None and payload.category in ALLOWED_CATEGORIES:
+        item.category = payload.category
+    if payload.title is not None and len(payload.title.strip()) >= 2:
+        item.title = payload.title.strip()
+    if payload.body_text is not None and len(payload.body_text.strip()) >= 5:
+        item.body_text = payload.body_text.strip()
+    if payload.source_reference is not None:
+        item.source_reference = payload.source_reference.strip()
+    if payload.hadith_grade is not None:
+        item.hadith_grade = payload.hadith_grade.strip()
+    if payload.tags is not None:
+        item.tags = payload.tags.strip()
+
+    verif = await run_athar_verify(
+        item.category, item.title, item.body_text, item.source_reference, item.hadith_grade
+    )
+    item.verification_status = verif.status
+    db.add(
+        VerificationLog(
+            workspace_id=ws.id,
+            content_id=item.id,
+            checked_by="athar_verify_ai",
+            status=verif.status,
+            reasons=json.dumps(verif.reasons, ensure_ascii=False),
+            reviewer_notes=verif.notes,
+        )
+    )
+    db.commit()
+    db.refresh(item)
+    return {"item": item, "verification": verif}
+
+
 @router.post("/workspaces/{workspace_id}/content/import", status_code=201)
 async def import_content(
     payload: BulkImportRequest,
@@ -656,8 +746,9 @@ async def import_content(
 ):
     imported = []
     for raw in payload.items[:50]:
+        clean_cat = raw.category if raw.category in ALLOWED_CATEGORIES else "general"
         verif = await run_athar_verify(
-            raw.category,
+            clean_cat,
             raw.title,
             raw.body_text,
             raw.source_reference,
@@ -665,7 +756,7 @@ async def import_content(
         )
         item = ContentItem(
             workspace_id=ws.id,
-            category=raw.category,
+            category=clean_cat,
             title=raw.title.strip(),
             body_text=raw.body_text.strip(),
             source_reference=raw.source_reference.strip(),
@@ -780,14 +871,29 @@ def verify_decision(
 
 @router.get("/workspaces/{workspace_id}/verify/logs")
 def verification_logs(ws: Workspace = Depends(get_owned_workspace), db: Session = Depends(get_db)):
-    logs = (
-        db.query(VerificationLog)
+    rows = (
+        db.query(VerificationLog, ContentItem)
+        .outerjoin(ContentItem, ContentItem.id == VerificationLog.content_id)
         .filter(VerificationLog.workspace_id == ws.id)
         .order_by(desc(VerificationLog.created_at))
         .limit(50)
         .all()
     )
-    return {"logs": logs}
+    return {
+        "logs": [
+            {
+                "id": log.id,
+                "content_id": log.content_id,
+                "content_title": item.title if item else "محتوى محذوف",
+                "checked_by": log.checked_by,
+                "status": log.status,
+                "reasons": log.reasons,
+                "reviewer_notes": log.reviewer_notes,
+                "created_at": format_utc_iso(log.created_at),
+            }
+            for log, item in rows
+        ]
+    }
 
 
 # --- 4. Card Designs ---
@@ -814,7 +920,7 @@ def create_card(
         content_id=payload.content_id,
         template_name=payload.template_name,
         aspect_ratio=payload.aspect_ratio,
-        custom_footer=payload.custom_footer or f"صدقة جارية — {ws.name}",
+        custom_footer=payload.custom_footer or ws.name,
         rendered_image_url=payload.rendered_image_url,
     )
     db.add(card)
@@ -824,9 +930,6 @@ def create_card(
 
 
 # --- 5. Social Accounts ---
-ARABIC_DIGITS_MAP = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
-
-
 def normalize_page_id(raw_page_id: str) -> str:
     translated = (raw_page_id or "").translate(ARABIC_DIGITS_MAP)
     return re.sub(r"\s+", "", translated).strip()
@@ -836,17 +939,18 @@ def normalize_access_token(raw_token: str) -> str:
     return re.sub(r"\s+", "", raw_token or "").strip()
 
 
-def serialize_social_account(row: SocialAccount, hint_override: Optional[str] = None, is_sim_override: Optional[bool] = None) -> dict:
+def serialize_social_account(
+    row: SocialAccount,
+    hint_override: Optional[str] = None,
+    is_sim_override: Optional[bool] = None,
+) -> dict:
     is_sim = bool(is_sim_override) if is_sim_override is not None else False
     hint = hint_override or ""
     if not hint:
         try:
             plain = decrypt_social_token(row.encrypted_access_token)
-            if plain == "PENDING_REAL_PAGE_TOKEN":
-                hint = "بانتظار إدخال الرمز الممدد"
-            else:
-                hint = mask_token_hint(plain)
-                is_sim = plain.startswith(("MOCK_", "TEST_", "DEMO_"))
+            hint = mask_token_hint(plain)
+            is_sim = plain.startswith(("MOCK_", "TEST_", "DEMO_"))
         except Exception:
             hint = "EAA••••"
     return {
@@ -854,19 +958,18 @@ def serialize_social_account(row: SocialAccount, hint_override: Optional[str] = 
         "workspace_id": row.workspace_id,
         "platform": row.platform,
         "page_id": row.page_id,
-        "page_name": row.page_name or REAL_PILOT_PAGE_NAME,
+        "page_name": row.page_name or f"صفحة {row.page_id}",
         "token_hint": hint,
         "is_simulation": is_sim,
-        "token_expires_at": row.token_expires_at,
+        "token_expires_at": format_utc_iso(row.token_expires_at),
         "connection_status": row.connection_status,
-        "created_at": row.created_at,
+        "created_at": format_utc_iso(row.created_at),
     }
 
 
 @router.get("/workspaces/{workspace_id}/social-accounts")
 @router.get("/workspaces/{workspace_id}/accounts")
 def list_social_accounts(ws: Workspace = Depends(get_owned_workspace), db: Session = Depends(get_db)):
-    migrate_legacy_page_bindings(db, ws.id)
     rows = (
         db.query(SocialAccount)
         .filter(SocialAccount.workspace_id == ws.id)
@@ -885,16 +988,15 @@ def connect_social_account(
     ws: Workspace = Depends(get_owned_workspace),
     db: Session = Depends(get_db),
 ):
-    migrate_legacy_page_bindings(db, ws.id)
     clean_platform = "instagram" if (payload.platform or "").strip().lower() == "instagram" else "facebook"
     clean_page_id = normalize_page_id(payload.page_id)
-    clean_page_name = (payload.page_name or "").strip() or REAL_PILOT_PAGE_NAME
+    clean_page_name = (payload.page_name or "").strip() or f"صفحة {clean_page_id}"
     clean_token = normalize_access_token(payload.access_token)
 
     if not re.fullmatch(r"\d{5,32}", clean_page_id):
         raise HTTPException(
             status_code=422,
-            detail="معرّف الصفحة الرقمي (Page ID) يجب أن يتكون من أرقام صحيحة فقط (مثال: 1451526404715614)",
+            detail="معرّف الصفحة الرقمي (Page ID) يجب أن يتكون من أرقام صحيحة فقط",
         )
     if len(clean_token) < 8:
         raise HTTPException(
@@ -926,7 +1028,6 @@ def connect_social_account(
         )
 
     if existing:
-        # Avoid unique-constraint collision if editing an account to a page_id that already exists
         duplicate = (
             db.query(SocialAccount)
             .filter(
@@ -966,7 +1067,6 @@ def connect_social_account(
     db.add(acc)
     db.commit()
     db.refresh(acc)
-    migrate_legacy_page_bindings(db, ws.id)
     return {
         "saved": True,
         "message": "تم ربط وحفظ الصفحة بنجاح في قاعدة البيانات السحابية",
@@ -980,8 +1080,8 @@ async def test_direct_post(
     ws: Workspace = Depends(get_owned_workspace),
     db: Session = Depends(get_db),
 ):
-    target_page_id = payload.page_id.strip()
-    plain_token = payload.access_token.strip()
+    target_page_id = normalize_page_id(payload.page_id)
+    plain_token = normalize_access_token(payload.access_token)
     acc: Optional[SocialAccount] = None
 
     if payload.account_id:
@@ -1000,7 +1100,7 @@ async def test_direct_post(
     if not target_page_id or not plain_token:
         raise HTTPException(status_code=400, detail="يرجى تحديد معرّف الصفحة ورمز الوصول أولاً")
 
-    clean_message = (payload.message or "").strip() or "أثر طيب - لا ينقطع: رسالة اختبار النشر الآلي عبر منصة أثر"
+    clean_message = (payload.message or "").strip() or f"منشور تجريبي مباشر عبر {ws.name}"
 
     if plain_token.startswith(("MOCK_", "TEST_", "DEMO_")):
         sim_post_id = f"{target_page_id}_{int(datetime.now(timezone.utc).timestamp())}"
@@ -1105,7 +1205,7 @@ def delete_social_account(
     return {"deleted": True}
 
 
-# --- 6. Schedules ---
+# --- 6. Schedules (Asia/Aden -> UTC stored once cleanly) ---
 def serialize_schedule(
     sched: PublishSchedule,
     content: Optional[ContentItem],
@@ -1121,7 +1221,7 @@ def serialize_schedule(
         "content_verification_status": content.verification_status if content else None,
         "social_account_id": sched.social_account_id,
         "page_id": social.page_id if social else "",
-        "page_name": (social.page_name if social and social.page_name else REAL_PILOT_PAGE_NAME),
+        "page_name": (social.page_name if social and social.page_name else "صفحة مرتبطة"),
         "platform": social.platform if social else "facebook",
         "card_design_id": sched.card_design_id,
         "card_template": card.template_name if card else None,
@@ -1150,7 +1250,6 @@ def load_serialized_schedule(db: Session, schedule_id: str) -> Optional[dict]:
 
 @router.get("/workspaces/{workspace_id}/schedules")
 def list_schedules(ws: Workspace = Depends(get_owned_workspace), db: Session = Depends(get_db)):
-    migrate_legacy_page_bindings(db, ws.id)
     rows = (
         db.query(PublishSchedule, ContentItem, SocialAccount, CardDesign)
         .outerjoin(ContentItem, ContentItem.id == PublishSchedule.content_id)
@@ -1170,7 +1269,6 @@ async def create_schedule(
     ws: Workspace = Depends(get_owned_workspace),
     db: Session = Depends(get_db),
 ):
-    migrate_legacy_page_bindings(db, ws.id)
     social = (
         db.query(SocialAccount)
         .filter(SocialAccount.id == payload.social_account_id, SocialAccount.workspace_id == ws.id)
@@ -1301,7 +1399,6 @@ async def process_due_schedules(
     ws: Workspace = Depends(get_owned_workspace),
     db: Session = Depends(get_db),
 ):
-    migrate_legacy_page_bindings(db, ws.id)
     if ws.engine_status != "running":
         ws.engine_status = "running"
         db.commit()
@@ -1356,7 +1453,6 @@ def delete_schedule(
 # --- 7. Analytics & CSV Export ---
 @router.get("/workspaces/{workspace_id}/analytics")
 def get_analytics(ws: Workspace = Depends(get_owned_workspace), db: Session = Depends(get_db)):
-    migrate_legacy_page_bindings(db, ws.id)
     log_rows = (
         db.query(PublishLog, SocialAccount, PublishSchedule, ContentItem)
         .outerjoin(SocialAccount, SocialAccount.id == PublishLog.social_account_id)
@@ -1374,7 +1470,7 @@ def get_analytics(ws: Workspace = Depends(get_owned_workspace), db: Session = De
             "schedule_id": log.schedule_id,
             "social_account_id": log.social_account_id,
             "page_id": social.page_id if social else "",
-            "page_name": (social.page_name if social and social.page_name else REAL_PILOT_PAGE_NAME),
+            "page_name": (social.page_name if social and social.page_name else "صفحة مرتبطة"),
             "platform": social.platform if social else "facebook",
             "content_title": content.title if content else None,
             "content_category": content.category if content else None,
@@ -1418,9 +1514,9 @@ def export_analytics_csv(ws: Workspace = Depends(get_owned_workspace), db: Sessi
     writer = csv.writer(buf)
     writer.writerow(["published_at", "status", "platform_post_id", "error_message"])
     for log in logs:
-        writer.writerow([log.published_at.isoformat(), log.status, log.platform_post_id, log.error_message])
+        writer.writerow([format_utc_iso(log.published_at) or "", log.status, log.platform_post_id, log.error_message])
     return Response(
         content=buf.getvalue(),
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": 'attachment; filename="athar-publish-report.csv"'},
+        headers={"Content-Disposition": 'attachment; filename="athar-ai2-publish-report.csv"'},
     )

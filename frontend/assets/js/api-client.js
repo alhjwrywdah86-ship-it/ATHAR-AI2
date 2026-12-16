@@ -1,22 +1,22 @@
 (function (global) {
-  const DEFAULT_API_BASE = 'https://athar-ai-2a4q.onrender.com';
-  const API_URL_STORAGE_KEY = 'athar_api_base_url';
-  const TOKEN_STORAGE_KEY = 'athar_access_token';
-  const USER_STORAGE_KEY = 'athar_user';
-  const WORKSPACES_STORAGE_KEY = 'athar_workspaces';
-  const ACTIVE_WORKSPACE_STORAGE_KEY = 'athar_active_workspace_id';
+  const DEFAULT_API_BASE = '';
+  const API_URL_STORAGE_KEY = 'athar_ai2_api_base_url';
+  const TOKEN_STORAGE_KEY = 'athar_ai2_access_token';
+  const USER_STORAGE_KEY = 'athar_ai2_user';
+  const WORKSPACES_STORAGE_KEY = 'athar_ai2_workspaces';
+  const ACTIVE_WORKSPACE_STORAGE_KEY = 'athar_ai2_active_workspace_id';
 
-  const REAL_PILOT_PAGE_ID = '1451526404715614';
-  const REAL_PILOT_PAGE_NAME = 'أثر طيب - لا ينقطع';
-  const LEGACY_DEMO_PAGE_ID = '104829103847100';
+  const DEFAULT_GET_COPY_URL = 'https://wa.me/967717763050';
 
   const demoState = {
     workspace: {
-      id: 'demo-pilot-ws',
-      name: 'أثر طيب | لا ينقطع',
+      id: 'local-starter-ws',
+      name: 'مساحة الصدقة الجارية',
+      show_deceased_field: true,
       deceased_name: '',
-      dedication_note: 'صدقة جارية — اللهم تقبّل هذا العمل واجعله أثراً طيباً لا ينقطع',
+      dedication_note: 'اللهم تقبّل هذا العمل واجعله علماً يُنتفع به وأثراً طيباً لا ينقطع',
       contact_email: '',
+      get_copy_url: DEFAULT_GET_COPY_URL,
       engine_status: 'running',
       daily_post_limit: 6,
       timezone: 'Asia/Aden'
@@ -26,29 +26,35 @@
         id: 'c1',
         category: 'quran',
         title: 'فضل الصدقة ومضاعفة الأجر',
-        body_text: '﴿مَّثَلُ الَّذِينَ يُنفِقُونَ أَمْوَالَهُمْ فِي سَبِيلِ اللَّهِ كَمَثَلِ حَبَّةٍ أَنبَتَتْ سَبْعَ سَنَابِلَ فِي كُلِّ سُنبُلَةٍ مِّائَةُ حَبَّةٍ ۗ وَاللَّهُ يُضَاعِفُ لِمَن يَشَاءُ ۗ وَاللَّهُ وَاسِعٌ عَلِيمٌ﴾',
+        body_text:
+          '﴿مَّثَلُ الَّذِينَ يُنفِقُونَ أَمْوَالَهُمْ فِي سَبِيلِ اللَّهِ كَمَثَلِ حَبَّةٍ أَنبَتَتْ سَبْعَ سَنَابِلَ فِي كُلِّ سُنبُلَةٍ مِّائَةُ حَبَّةٍ ۗ وَاللَّهُ يُضَاعِفُ لِمَن يَشَاءُ ۗ وَاللَّهُ وَاسِعٌ عَلِيمٌ﴾',
         source_reference: 'سورة البقرة - الآية 261',
         hadith_grade: '',
+        tags: 'الصدقة,القرآن',
         verification_status: 'verified',
-        publish_count: 1
+        publish_count: 0
       },
       {
         id: 'c2',
         category: 'hadith',
         title: 'الصدقة الجارية وأثرها بعد الممات',
-        body_text: 'عن أبي هريرة رضي الله عنه أن رسول الله ﷺ قال: «إِذَا مَاتَ الإنْسَانُ انْقَطَعَ عنْه عَمَلُهُ إِلَّا مِن ثَلَاثَةٍ: إِلَّا مِن صَدَقَةٍ جَارِيَةٍ، أَوْ عِلْمٍ يُنْتَفَعُ بِهِ، أَوْ وَلَدٍ صَالِحٍ يَدْعُو لَهُ».',
+        body_text:
+          'عن أبي هريرة رضي الله عنه أن رسول الله ﷺ قال: «إِذَا مَاتَ الإنْسَانُ انْقَطَعَ عنْه عَمَلُهُ إِلَّا مِن ثَلَاثَةٍ: إِلَّا مِن صَدَقَةٍ جَارِيَةٍ، أَوْ عِلْمٍ يُنْتَفَعُ بِهِ، أَوْ وَلَدٍ صَالِحٍ يَدْعُو لَهُ».',
         source_reference: 'صحيح مسلم - رقم 1631',
         hadith_grade: 'صحيح',
+        tags: 'الصدقة الجارية,الدعاء',
         verification_status: 'verified',
-        publish_count: 1
+        publish_count: 0
       },
       {
         id: 'c3',
         category: 'athkar_dua',
-        title: 'دعاء للفقيد بالمغفرة والرحمة',
-        body_text: '«اللَّهُمَّ اغْفِرْ لَهُ وَارْحَمْهُ، وَعَافِهِ وَاعْفُ عَنْهُ، وَأَكْرِمْ نُزُلَهُ، وَوَسِّعْ مُدْخَلَهُ، وَاغْسِلْهُ بِالْمَاءِ وَالثَّلْجِ وَالْبَرَدِ».',
-        source_reference: 'صحيح مسلم - رقم 963',
+        title: 'سيد الاستغفار',
+        body_text:
+          '«اللَّهُمَّ أَنْتَ رَبِّي لاَ إِلَهَ إِلَّا أَنْتَ، خَلَقْتَنِي وَأَنَا عَبْدُكَ، وَأَنَا عَلَى عَهْدِكَ وَوَعْدِكَ مَا اسْتَطَعْتُ، أَعُوذُ بِكَ مِنْ شَرِّ مَا صَنَعْتُ، أَبُوءُ لَكَ بِنِعْمَتِكَ عَلَيَّ، وَأَبُوءُ لَكَ بِذَنْبِي فَاغْفِرْ لِي، فَإِنَّهُ لاَ يَغْفِرُ الذُّنُوبَ إِلَّا أَنْتَ».',
+        source_reference: 'صحيح البخاري - رقم 6306',
         hadith_grade: 'صحيح',
+        tags: 'الاستغفار,الأذكار',
         verification_status: 'verified',
         publish_count: 0
       },
@@ -56,48 +62,19 @@
         id: 'c4',
         category: 'sermon_quote',
         title: 'أثر الاستغفار في تفريج الهموم',
-        body_text: 'قال الحسن البصري رحمه الله: «أكثروا من الاستغفار في بيوتكم، وعلى موائدكم، وفي طرقكم، وفي أسواقكم، وفي مجالسكم».',
+        body_text:
+          'قال الحسن البصري رحمه الله: «أكثروا من الاستغفار في بيوتكم، وعلى موائدكم، وفي طرقكم، وفي أسواقكم، وفي مجالسكم؛ فإنكم لا تدرون متى تنزل المغفرة».',
         source_reference: 'مصنف ابن أبي شيبة',
         hadith_grade: '',
+        tags: 'الاستغفار,السلف',
         verification_status: 'needs_review',
         publish_count: 0
       }
     ],
-    accounts: [
-      {
-        id: 's1',
-        platform: 'facebook',
-        page_id: REAL_PILOT_PAGE_ID,
-        page_name: REAL_PILOT_PAGE_NAME,
-        token_hint: 'بانتظار إدخال الرمز الممدد',
-        is_simulation: false,
-        connection_status: 'disconnected'
-      }
-    ],
-    schedules: [
-      {
-        id: 'sch1',
-        content_id: 'c3',
-        content_title: 'دعاء للفقيد بالمغفرة والرحمة',
-        social_account_id: 's1',
-        page_id: REAL_PILOT_PAGE_ID,
-        page_name: REAL_PILOT_PAGE_NAME,
-        platform: 'facebook',
-        recurrence_rule: 'evening_adhkar',
-        scheduled_for: new Date(Date.now() + 3600000).toISOString(),
-        status: 'pending'
-      }
-    ],
-    logs: [
-      {
-        id: 'log1',
-        published_at: new Date(Date.now() - 7200000).toISOString(),
-        page_id: REAL_PILOT_PAGE_ID,
-        page_name: REAL_PILOT_PAGE_NAME,
-        status: 'success',
-        platform_post_id: REAL_PILOT_PAGE_ID + '_98234101'
-      }
-    ]
+    accounts: [],
+    schedules: [],
+    logs: [],
+    verificationLogs: []
   };
 
   function normalizeApiBase(url) {
@@ -106,14 +83,18 @@
 
   function getApiBase() {
     const stored = localStorage.getItem(API_URL_STORAGE_KEY);
-    if (stored === null || !stored.trim()) {
-      return DEFAULT_API_BASE;
+    if (stored && stored.trim()) {
+      return normalizeApiBase(stored);
     }
-    return normalizeApiBase(stored);
+    return DEFAULT_API_BASE;
   }
 
   function setApiBase(url) {
     const normalized = normalizeApiBase(url);
+    if (!normalized) {
+      localStorage.removeItem(API_URL_STORAGE_KEY);
+      return '';
+    }
     localStorage.setItem(API_URL_STORAGE_KEY, normalized);
     return normalized;
   }
@@ -167,7 +148,8 @@
     } catch {
       workspaces = [];
     }
-    const activeWorkspaceId = localStorage.getItem(ACTIVE_WORKSPACE_STORAGE_KEY) || (workspaces[0] && workspaces[0].id) || '';
+    const activeWorkspaceId =
+      localStorage.getItem(ACTIVE_WORKSPACE_STORAGE_KEY) || (workspaces[0] && workspaces[0].id) || '';
     return { token, user, workspaces, activeWorkspaceId };
   }
 
@@ -197,7 +179,7 @@
   async function request(path, options) {
     const base = getApiBase();
     if (!base) {
-      throw new Error('NO_API_BASE');
+      throw new Error('يرجى إدخال رابط الخادم (API URL) في الشريط الجانبي وحفظ الاتصال أولاً');
     }
     const cleanPath = path.startsWith('/') ? path : '/' + path;
     const headers = Object.assign({ 'Content-Type': 'application/json' }, (options && options.headers) || {});
@@ -207,15 +189,15 @@
     }
 
     const method = ((options && options.method) || 'GET').toUpperCase();
-    const fetchOpts = Object.assign(
-      method === 'GET' ? { cache: 'no-store' } : {},
-      options,
-      { headers }
-    );
+    const fetchOpts = Object.assign(method === 'GET' ? { cache: 'no-store' } : {}, options, { headers });
     const resp = await fetch(base + cleanPath, fetchOpts);
     const data = await resp.json().catch(() => ({}));
 
-    if (resp.status === 401 && !cleanPath.startsWith('/api/v1/auth/login') && !cleanPath.startsWith('/api/v1/auth/register')) {
+    if (
+      resp.status === 401 &&
+      !cleanPath.startsWith('/api/v1/auth/login') &&
+      !cleanPath.startsWith('/api/v1/auth/register')
+    ) {
       clearSession();
       if (typeof onUnauthorizedCallback === 'function') {
         onUnauthorizedCallback();
@@ -230,6 +212,26 @@
       throw new Error(detailMsg || data.error || 'خطأ في الخادم (' + resp.status + ')');
     }
     return data;
+  }
+
+  async function downloadCsv(path, filename) {
+    const base = getApiBase();
+    if (!base) throw new Error('يرجى الاتصال بالخادم السحابي أولاً');
+    const token = getToken();
+    const cleanPath = path.startsWith('/') ? path : '/' + path;
+    const resp = await fetch(base + cleanPath, {
+      headers: token ? { Authorization: 'Bearer ' + token } : {}
+    });
+    if (!resp.ok) throw new Error('تعذر تصدير التقرير');
+    const blob = await resp.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
   }
 
   function normalizePageIdInput(raw) {
@@ -267,97 +269,7 @@
     return isSimulationToken(acc.token_hint);
   }
 
-  function sanitizeAccountRecords(accounts, workspaceId) {
-    if (!Array.isArray(accounts)) return [];
-    const hasRealPilot = accounts.some((a) => String(a.page_id || '') === REAL_PILOT_PAGE_ID);
-    const cleaned = [];
-    const seen = new Set();
-
-    accounts.forEach((acc) => {
-      if (!acc) return;
-      let pid = normalizePageIdInput(acc.page_id || '') || String(acc.page_id || '').trim();
-      let pname = String(acc.page_name || '').trim();
-      if (pid === LEGACY_DEMO_PAGE_ID) {
-        if (hasRealPilot) return;
-        pid = REAL_PILOT_PAGE_ID;
-        pname = REAL_PILOT_PAGE_NAME;
-      }
-      if (!pname || pname.indexOf('وضع المحاكاة') !== -1) {
-        pname = REAL_PILOT_PAGE_NAME;
-      }
-      const dedupeKey = (acc.platform || 'facebook') + ':' + pid;
-      if (seen.has(dedupeKey)) return;
-      seen.add(dedupeKey);
-      cleaned.push({
-        id: acc.id,
-        workspace_id: acc.workspace_id || workspaceId,
-        platform: acc.platform || 'facebook',
-        page_id: pid || REAL_PILOT_PAGE_ID,
-        page_name: pname,
-        token_hint: acc.token_hint || 'EAA••••',
-        is_simulation: isSimulationAccount(acc),
-        token_expires_at: acc.token_expires_at || null,
-        connection_status: acc.connection_status || 'connected',
-        created_at: acc.created_at || new Date().toISOString()
-      });
-    });
-    return cleaned;
-  }
-
-  function backupKeyForWorkspace(workspaceId) {
-    return 'athar_accounts_backup_' + String(workspaceId || 'default');
-  }
-
-  function schedulesBackupKeyForWorkspace(workspaceId) {
-    return 'athar_schedules_backup_' + String(workspaceId || 'default');
-  }
-
-  function saveAccountsBackup(workspaceId, accounts) {
-    if (!Array.isArray(accounts)) return;
-    const sanitized = sanitizeAccountRecords(accounts, workspaceId);
-    localStorage.setItem(backupKeyForWorkspace(workspaceId), JSON.stringify(sanitized));
-  }
-
-  function loadAccountsBackup(workspaceId) {
-    try {
-      const raw = localStorage.getItem(backupKeyForWorkspace(workspaceId));
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? sanitizeAccountRecords(parsed, workspaceId) : null;
-    } catch {
-      return null;
-    }
-  }
-
-  function saveSchedulesBackup(workspaceId, schedules) {
-    if (!Array.isArray(schedules)) return;
-    const sanitized = schedules.map((s) => ({
-      id: s.id,
-      workspace_id: s.workspace_id || workspaceId,
-      content_id: s.content_id || null,
-      content_title: s.content_title || 'اختيار ذكي تلقائي (من الموثق)',
-      social_account_id: s.social_account_id,
-      page_id: s.page_id === LEGACY_DEMO_PAGE_ID ? REAL_PILOT_PAGE_ID : (s.page_id || REAL_PILOT_PAGE_ID),
-      page_name: !s.page_name || s.page_name.indexOf('وضع المحاكاة') !== -1 ? REAL_PILOT_PAGE_NAME : s.page_name,
-      platform: s.platform || 'facebook',
-      recurrence_rule: s.recurrence_rule || 'once',
-      scheduled_for: s.scheduled_for,
-      status: s.status || 'pending'
-    }));
-    localStorage.setItem(schedulesBackupKeyForWorkspace(workspaceId), JSON.stringify(sanitized));
-  }
-
-  function loadSchedulesBackup(workspaceId) {
-    try {
-      const raw = localStorage.getItem(schedulesBackupKeyForWorkspace(workspaceId));
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : null;
-    } catch {
-      return null;
-    }
-  }
-
+  // --- Timezone-safe Asia/Aden (+03:00) <-> UTC helpers (zero double-offset drift) ---
   function parseServerTimestampUtc(iso) {
     if (!iso) return null;
     if (iso instanceof Date) {
@@ -365,7 +277,6 @@
     }
     let raw = String(iso).trim();
     if (!raw) return null;
-    // Normalize naive timestamps (no Z or +/-HH:MM offset) as UTC
     if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(raw)) {
       raw = raw.replace(' ', 'T') + 'Z';
     }
@@ -375,8 +286,8 @@
 
   function getTimezoneOffsetMinutes(tzName, utcDate) {
     const cleanTz = String(tzName || 'Asia/Aden').trim() || 'Asia/Aden';
-    if (cleanTz === 'Asia/Aden' || cleanTz === 'Asia/Riyadh') {
-      return 180; // Fixed UTC+03:00 year-round, independent of browser/device ICU data
+    if (cleanTz === 'Asia/Aden' || cleanTz === 'Asia/Riyadh' || cleanTz === 'Asia/Kuwait') {
+      return 180; // Strictly +03:00 year-round
     }
     if (cleanTz === 'Asia/Dubai') {
       return 240;
@@ -410,8 +321,16 @@
       );
       return Math.round((asUtc - utcDate.getTime()) / 60000);
     } catch {
-      return 180; // Asia/Aden UTC+03:00 fallback
+      return 180;
     }
+  }
+
+  function formatOffsetIsoSuffix(offsetMinutes) {
+    const sign = offsetMinutes >= 0 ? '+' : '-';
+    const abs = Math.abs(offsetMinutes);
+    const hh = String(Math.floor(abs / 60)).padStart(2, '0');
+    const mm = String(abs % 60).padStart(2, '0');
+    return sign + hh + ':' + mm;
   }
 
   function formatAdenDateTime(iso, tzName) {
@@ -431,6 +350,7 @@
     }
   }
 
+  // Returns wall-clock YYYY-MM-DDTHH:mm in Asia/Aden (+03:00). Defaults to now + 5 minutes.
   function utcIsoToAdenInput(iso, tzName) {
     const d = parseServerTimestampUtc(iso) || new Date(Date.now() + 5 * 60000);
     const targetTz = String(tzName || 'Asia/Aden').trim() || 'Asia/Aden';
@@ -439,74 +359,41 @@
     return shifted.toISOString().slice(0, 16);
   }
 
-  function adenInputToUtcIso(localVal, tzName) {
-    if (!localVal) return new Date(Date.now() + 5 * 60000).toISOString();
+  // Sends explicit ISO 8601 with +03:00 offset (or exact workspace offset) so server stores UTC once cleanly.
+  function adenInputToExplicitIso(localVal, tzName) {
     const targetTz = String(tzName || 'Asia/Aden').trim() || 'Asia/Aden';
-    const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(String(localVal).trim());
+    const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(String(localVal || '').trim());
     if (!match) {
-      const parsed = parseServerTimestampUtc(localVal);
-      return parsed ? parsed.toISOString() : new Date(Date.now() + 5 * 60000).toISOString();
+      const fallbackWall = utcIsoToAdenInput(null, targetTz);
+      const offsetMin = getTimezoneOffsetMinutes(targetTz, new Date());
+      return fallbackWall + ':00' + formatOffsetIsoSuffix(offsetMin);
     }
-    const naiveUtcMs = Date.UTC(
-      Number(match[1]),
-      Number(match[2]) - 1,
-      Number(match[3]),
-      Number(match[4]),
-      Number(match[5]),
-      0
+    const approxDate = new Date(
+      Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), Number(match[4]), Number(match[5]), 0)
     );
-    const offset1 = getTimezoneOffsetMinutes(targetTz, new Date(naiveUtcMs));
-    const approxUtc = new Date(naiveUtcMs - offset1 * 60000);
-    const offset2 = getTimezoneOffsetMinutes(targetTz, approxUtc);
-    return new Date(naiveUtcMs - offset2 * 60000).toISOString();
+    const offsetMinutes = getTimezoneOffsetMinutes(targetTz, approxDate);
+    return match[1] + '-' + match[2] + '-' + match[3] + 'T' + match[4] + ':' + match[5] + ':00' + formatOffsetIsoSuffix(offsetMinutes);
+  }
+
+  function adenInputToUtcIso(localVal, tzName) {
+    const explicit = adenInputToExplicitIso(localVal, tzName);
+    const parsed = new Date(explicit);
+    return Number.isNaN(parsed.getTime()) ? new Date(Date.now() + 5 * 60000).toISOString() : parsed.toISOString();
   }
 
   function workspaceBackupKey(workspaceId) {
-    return 'athar_workspace_backup_' + String(workspaceId || 'default');
-  }
-
-  function localWorkspacesListKey() {
-    return 'athar_local_workspaces_list';
+    return 'athar_ai2_ws_backup_' + String(workspaceId || 'default');
   }
 
   function saveWorkspaceBackup(workspace) {
     if (!workspace || !workspace.id) return;
-    const clean = {
-      id: workspace.id,
-      owner_user_id: workspace.owner_user_id || '',
-      name: String(workspace.name || '').trim() || 'مساحة الصدقة الجارية',
-      deceased_name: String(workspace.deceased_name || '').trim(),
-      dedication_note: String(workspace.dedication_note || '').trim(),
-      contact_email: String(workspace.contact_email || '').trim().toLowerCase(),
-      timezone: String(workspace.timezone || 'Asia/Aden').trim() || 'Asia/Aden',
-      engine_status: workspace.engine_status || 'running',
-      daily_post_limit: Math.min(50, Math.max(1, Number(workspace.daily_post_limit) || 6))
-    };
-    localStorage.setItem(workspaceBackupKey(clean.id), JSON.stringify(clean));
+    localStorage.setItem(workspaceBackupKey(workspace.id), JSON.stringify(workspace));
   }
 
   function loadWorkspaceBackup(workspaceId) {
     try {
       const raw = localStorage.getItem(workspaceBackupKey(workspaceId));
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      return parsed && parsed.id ? parsed : null;
-    } catch {
-      return null;
-    }
-  }
-
-  function saveLocalWorkspaces(list) {
-    if (!Array.isArray(list)) return;
-    localStorage.setItem(localWorkspacesListKey(), JSON.stringify(list));
-  }
-
-  function loadLocalWorkspaces() {
-    try {
-      const raw = localStorage.getItem(localWorkspacesListKey());
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) && parsed.length > 0 ? parsed : null;
+      return raw ? JSON.parse(raw) : null;
     } catch {
       return null;
     }
@@ -518,25 +405,40 @@
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean);
   }
 
-  function generateDedicationTemplates(deceasedName, workspaceName) {
-    const person = String(deceasedName || '').trim();
-    const wsTitle = String(workspaceName || '').trim() || 'أثر';
+  function isValidOptionalUrl(raw) {
+    const clean = String(raw || '').trim();
+    if (!clean) return true;
+    return /^(https?:\/\/|mailto:|tel:)/i.test(clean);
+  }
+
+  function generateDedicationTemplates(deceasedName, workspaceName, showDeceased) {
+    const person = showDeceased ? String(deceasedName || '').trim() : '';
+    const wsTitle = String(workspaceName || '').trim() || 'منصة أثر';
     if (person) {
       return [
         {
           id: 'deceased_mercy',
           label: 'دعاء شامل للفقيد',
-          text: 'صدقة جارية على روح ' + person + ' — اللهم اغفر له وارحمه، وعافه واعف عنه، وأكرم نزله، ووسّع مدخله، واجعل هذا العمل نوراً وأثراً لا ينقطع في ميزان حسناته.'
+          text:
+            'صدقة جارية على روح ' +
+            person +
+            ' — اللهم اغفر له وارحمه، وعافه واعف عنه، وأكرم نزله، ووسّع مدخله، واجعل هذا العمل نوراً وأثراً لا ينقطع في ميزان حسناته.'
         },
         {
           id: 'deceased_light',
           label: 'دعاء قصير مؤثر',
-          text: 'صدقة جارية عن ' + person + ' رحمه الله — اللهم آنس وحشته وأنِر قبره وتقبّل كل حرف وذكر في صحائف أعماله.'
+          text:
+            'صدقة جارية عن ' +
+            person +
+            ' رحمه الله — اللهم آنس وحشته وأنِر قبره وتقبّل كل حرف وذكر في صحائف أعماله.'
         },
         {
           id: 'parents_dua',
           label: 'دعاء للوالدين / العائلة',
-          text: 'صدقة جارية على روح ' + person + ' — اللهم ارحمهما كما ربّياني صغيراً، واجمعنا بهما في الفردوس الأعلى من غير حساب ولا سابق عذاب.'
+          text:
+            'صدقة جارية على روح ' +
+            person +
+            ' — اللهم ارحمهما كما ربّياني صغيراً، واجمعنا بهما في الفردوس الأعلى من غير حساب ولا سابق عذاب.'
         },
         {
           id: 'card_footer',
@@ -547,71 +449,30 @@
     }
     return [
       {
+        id: 'general_dawah',
+        label: 'رسالة ترحيب دعوية عامة',
+        text: 'منصة إيمانية لنشر القرآن الكريم والسنة الصحيحة والأذكار المأثورة — اللهم تقبّل هذا العمل واجعله علماً يُنتفع به وأثراً طيباً لا ينقطع.'
+      },
+      {
         id: 'general_charity',
         label: 'صدقة جارية عامة',
-        text: 'صدقة جارية لوجه الله الكريم — اللهم تقبّل هذا العمل واجعله علماً يُنتفع به وأثراً طيباً لا ينقطع إلى يوم الدين.'
+        text: 'صدقة جارية لوجه الله الكريم — اللهم اغفر للمسلمين والمسلمات وتقبّل منا صالح الأعمال.'
       },
       {
         id: 'parents_general',
         label: 'دعاء للوالدين والأهل',
-        text: 'صدقة جارية عنّي وعن والديّ وأهلي والمسلمين أجمعين — اللهم اغفر لنا وارحمنا وتقبّل منا صالح الأعمال.'
-      },
-      {
-        id: 'deceased_general',
-        label: 'دعاء لفقيد',
-        text: 'صدقة جارية على روح الفقيد — اللهم اغفر له وارحمه وعافه واعف عنه واجعل قبره روضة من رياض الجنة.'
+        text: 'صدقة جارية عنّي وعن والديّ وأهلي والمسلمين أجمعين — اللهم اغفر لنا وارحمنا وتقبّل منا.'
       },
       {
         id: 'card_footer_general',
         label: 'صيغة مخصصة للبطاقات',
-        text: wsTitle + ' · اجعل الخير أثراً لا ينقطع — انشرها بنية الصدقة الجارية.'
+        text: wsTitle + ' · انشر الخير ليعمّ الأجر ويبقى الأثر.'
       }
     ];
   }
 
-  const GUIDE_LICENSE_STORAGE_KEY = 'athar_guide_license_config';
-  const DEFAULT_GUIDE_LICENSE = {
-    provider_name: 'وضاح أحمد حسن الزليل',
-    phone: '00967717763050',
-    email: '',
-    order_url: 'https://wa.me/967717763050',
-    license_note:
-      'للحصول على نسخة كاملة من نظام ATHAR AI | أثر أو طلب ترخيص تشغيل تجاري لعملائك مع الدعم الفني، يمكنك التقديم عبر الرابط أو بيانات التواصل التالية.'
-  };
-
-  function getGuideLicenseConfig() {
-    try {
-      const raw = localStorage.getItem(GUIDE_LICENSE_STORAGE_KEY);
-      if (!raw) return Object.assign({}, DEFAULT_GUIDE_LICENSE);
-      const parsed = JSON.parse(raw);
-      return Object.assign({}, DEFAULT_GUIDE_LICENSE, parsed && typeof parsed === 'object' ? parsed : {});
-    } catch {
-      return Object.assign({}, DEFAULT_GUIDE_LICENSE);
-    }
-  }
-
-  function saveGuideLicenseConfig(cfg) {
-    const clean = {
-      provider_name: String((cfg && cfg.provider_name) || '').trim() || DEFAULT_GUIDE_LICENSE.provider_name,
-      phone: String((cfg && cfg.phone) || '').trim() || DEFAULT_GUIDE_LICENSE.phone,
-      email: String((cfg && cfg.email) || '').trim().toLowerCase(),
-      order_url: String((cfg && cfg.order_url) || '').trim() || DEFAULT_GUIDE_LICENSE.order_url,
-      license_note: String((cfg && cfg.license_note) || '').trim() || DEFAULT_GUIDE_LICENSE.license_note
-    };
-    localStorage.setItem(GUIDE_LICENSE_STORAGE_KEY, JSON.stringify(clean));
-    return clean;
-  }
-
-  function resetGuideLicenseConfig() {
-    localStorage.removeItem(GUIDE_LICENSE_STORAGE_KEY);
-    return Object.assign({}, DEFAULT_GUIDE_LICENSE);
-  }
-
   global.AtharApi = {
-    DEFAULT_API_BASE,
-    REAL_PILOT_PAGE_ID,
-    REAL_PILOT_PAGE_NAME,
-    LEGACY_DEMO_PAGE_ID,
+    DEFAULT_GET_COPY_URL,
     normalizeApiBase,
     getApiBase,
     setApiBase,
@@ -624,28 +485,20 @@
     hasLiveSession,
     onUnauthorized,
     request,
+    downloadCsv,
     normalizePageIdInput,
     normalizeTokenInput,
     maskTokenHint,
     isSimulationToken,
     isSimulationAccount,
-    sanitizeAccountRecords,
-    saveAccountsBackup,
-    loadAccountsBackup,
-    saveSchedulesBackup,
-    loadSchedulesBackup,
     saveWorkspaceBackup,
     loadWorkspaceBackup,
-    saveLocalWorkspaces,
-    loadLocalWorkspaces,
     isValidEmail,
+    isValidOptionalUrl,
     generateDedicationTemplates,
-    DEFAULT_GUIDE_LICENSE,
-    getGuideLicenseConfig,
-    saveGuideLicenseConfig,
-    resetGuideLicenseConfig,
     formatAdenDateTime,
     utcIsoToAdenInput,
+    adenInputToExplicitIso,
     adenInputToUtcIso,
     demoState
   };

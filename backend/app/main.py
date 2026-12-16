@@ -10,7 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 try:
     from apscheduler.schedulers.asyncio import AsyncIOScheduler
     from apscheduler.triggers.interval import IntervalTrigger
-except ImportError:  # Fallback if APScheduler is not installed in minimal local env
+except ImportError:
     AsyncIOScheduler = None  # type: ignore[assignment]
     IntervalTrigger = None  # type: ignore[assignment]
 
@@ -42,13 +42,12 @@ async def scheduled_tick_job() -> None:
 
 
 async def fallback_scheduler_worker() -> None:
-    logger.info("ATHAR ENGINE fallback asyncio worker started (interval=%ds)", _SCHEDULER_INTERVAL_SEC)
+    logger.info("ATHAR ENGINE fallback worker started (interval=%ds)", _SCHEDULER_INTERVAL_SEC)
     await asyncio.sleep(5)
     while True:
         try:
             await scheduled_tick_job()
         except asyncio.CancelledError:
-            logger.info("ATHAR ENGINE fallback asyncio worker stopped")
             raise
         await asyncio.sleep(_SCHEDULER_INTERVAL_SEC)
 
@@ -64,7 +63,7 @@ async def lifespan(_app: FastAPI):
             scheduled_tick_job,
             trigger=IntervalTrigger(seconds=_SCHEDULER_INTERVAL_SEC),
             id="athar_auto_publish_tick",
-            name="ATHAR ENGINE Auto-Publisher",
+            name="ATHAR AI2 Auto-Publisher",
             max_instances=1,
             coalesce=True,
             misfire_grace_time=30,
@@ -82,7 +81,6 @@ async def lifespan(_app: FastAPI):
         if _apscheduler is not None:
             _apscheduler.shutdown(wait=False)
             _apscheduler = None
-            logger.info("ATHAR ENGINE APScheduler stopped")
         if _fallback_task is not None:
             _fallback_task.cancel()
             try:
@@ -94,8 +92,8 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(
     title=settings.APP_NAME,
-    description="منصة نشر محتوى إيماني آلي متعدد المساحات كصدقة جارية",
-    version="1.0.0",
+    description="منصة نشر محتوى إيماني آلي متعدد المساحات كصدقة جارية وعمل دعوي موثق",
+    version="2.0.0",
     lifespan=lifespan,
 )
 

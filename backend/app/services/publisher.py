@@ -23,19 +23,23 @@ from app.db.models import (
 logger = logging.getLogger("athar.scheduler")
 _TICK_LOCK = asyncio.Lock()
 
+ADEN_TZ = timezone(timedelta(hours=3))
+
 
 def resolve_timezone(tz_name: Optional[str]) -> ZoneInfo | timezone:
     tz_label = (tz_name or "Asia/Aden").strip() or "Asia/Aden"
-    if tz_label == "Asia/Aden":
-        return timezone(timedelta(hours=3))
+    if tz_label in {"Asia/Aden", "Asia/Riyadh", "Asia/Kuwait"}:
+        return ADEN_TZ
+    if tz_label == "UTC":
+        return timezone.utc
     try:
         return ZoneInfo(tz_label)
     except Exception:
-        return timezone(timedelta(hours=3))  # Asia/Aden UTC+03:00 fallback
+        return ADEN_TZ
 
 
 def ensure_utc(dt: datetime) -> datetime:
-    """Ensure a DB datetime is timezone-aware UTC."""
+    """Ensure any DB datetime is timezone-aware UTC (handles naive SQLite reads cleanly)."""
     if dt.tzinfo is None:
         return dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(timezone.utc)
@@ -48,7 +52,11 @@ def format_utc_iso(dt: Optional[datetime]) -> Optional[str]:
 
 
 def normalize_to_utc(dt: datetime, tz_name: Optional[str] = "Asia/Aden") -> datetime:
-    """Convert client-provided datetime to UTC; naive values use workspace timezone."""
+    """
+    Convert client-provided datetime to UTC exactly once:
+    - If dt already carries an offset (e.g. +03:00 or Z), convert directly to UTC.
+    - If dt is naive, attach the workspace timezone (default Asia/Aden +03:00) and convert to UTC.
+    """
     if dt.tzinfo is None:
         return dt.replace(tzinfo=resolve_timezone(tz_name)).astimezone(timezone.utc)
     return dt.astimezone(timezone.utc)
@@ -105,8 +113,8 @@ async def dispatch_to_meta(
     except ValueError:
         return False, "", "تعذر فك تشفير رمز الوصول الخاص بالصفحة"
 
-    if not plain_token or plain_token == "PENDING_REAL_PAGE_TOKEN":
-        return False, "", "لم يتم حفظ رمز وصول حقيقي للصفحة بعد. يرجى إدخال رمز الوصول الممدد وحفظه أولاً."
+    if not plain_token:
+        return False, "", "لم يتم حفظ رمز وصول حقيقي للصفحة بعد"
 
     if plain_token.startswith(("MOCK_", "TEST_", "DEMO_")):
         sim_id = f"{social.page_id}_{int(datetime.now(timezone.utc).timestamp())}"
@@ -191,12 +199,12 @@ async def execute_schedule_item_detailed(
                 schedule_id=schedule.id,
                 social_account_id=social.id if social else schedule.social_account_id,
                 status="failed",
-                error_message="الصفحة غير متصلة بعد أو لم يُحفظ رمز الوصول الممدد الحقيقي",
+                error_message="الصفحة غير متصلة أو انتهت صلاحية رمز الوصول",
                 published_at=now,
             )
         )
         db.commit()
-        return False, "الصفحة غير متصلة بعد أو لم يُحفظ رمز الوصول الحقيقي", "", "social_disconnected"
+        return False, "الصفحة غير متصلة أو انتهت صلاحية رمز الوصول", "", "social_disconnected"
 
     content: Optional[ContentItem] = None
     if schedule.content_id:
@@ -238,7 +246,6 @@ async def execute_schedule_item_detailed(
         if card and card.rendered_image_url:
             image_url = card.rendered_image_url
 
-    # Atomically claim pending schedule so concurrent ticks/workers cannot double-publish
     if not bypass_engine_check:
         claimed = (
             db.query(PublishSchedule)

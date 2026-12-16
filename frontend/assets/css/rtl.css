@@ -45,7 +45,7 @@ body {
 }
 
 .app-shell .sidebar {
-  width: 264px;
+  width: 268px;
   background: #ffffff;
   border-left: 1.5px solid var(--border-hairline);
   box-shadow: -4px 0 20px rgba(20, 83, 45, 0.05);
@@ -55,13 +55,13 @@ body {
 }
 
 .app-shell .sidebar-brand {
-  height: 66px;
-  padding: 0 20px;
+  min-height: 66px;
+  padding: 12px 18px;
   display: flex;
   align-items: center;
   font-family: "Cairo", sans-serif;
   font-weight: 800;
-  font-size: 1.18rem;
+  font-size: 1.05rem;
   color: var(--emerald-deep);
   background: linear-gradient(135deg, #dcfce7 0%, #f0fdf4 100%);
   border-bottom: 1.5px solid var(--border-hairline);
@@ -87,6 +87,7 @@ body {
   font-size: 0.92rem;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
   transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
 }
 
@@ -131,12 +132,18 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  flex-wrap: wrap;
+}
+
+.topbar-right {
+  min-width: 200px;
+  max-width: 320px;
 }
 
 .topbar-left {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   flex-wrap: wrap;
 }
 
@@ -184,10 +191,6 @@ body {
 .app-shell .card.card-emerald {
   border-color: var(--border-emerald);
   background: linear-gradient(180deg, #f0fdf4 0%, #ffffff 96px);
-}
-
-.app-shell .card.card-emerald::before {
-  background: linear-gradient(90deg, #14532d 0%, #15803d 55%, #16a34a 100%);
 }
 
 .app-shell .card.card-gold {
@@ -388,10 +391,6 @@ body {
   border-color: #b91c1c;
 }
 
-.app-shell .btn-danger:hover:not(:disabled) {
-  background: linear-gradient(135deg, #b91c1c 0%, #991b1b 100%);
-}
-
 .btn-row {
   display: flex;
   flex-wrap: wrap;
@@ -499,7 +498,7 @@ body {
 .modal-card {
   position: relative;
   width: 100%;
-  max-width: 440px;
+  max-width: 460px;
   background: #ffffff;
   border: 1.5px solid var(--border-emerald);
   border-radius: 14px;
@@ -523,6 +522,7 @@ body {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 14px;
+  gap: 8px;
 }
 
 canvas.card-preview {
@@ -548,7 +548,13 @@ canvas.card-preview {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 16px;
+  gap: 10px 18px;
+}
+
+.footer-brand-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .footer-copy {
@@ -605,6 +611,12 @@ canvas.card-preview {
   gap: 12px;
 }
 
+.field-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
 .account-list {
   display: flex;
   flex-direction: column;
@@ -620,17 +632,6 @@ canvas.card-preview {
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-
-.app-shell .account-card::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 3px;
-  border-radius: 11px 11px 0 0;
-  background: linear-gradient(90deg, #14532d 0%, #15803d 100%);
 }
 
 .account-card-head {
@@ -753,21 +754,17 @@ canvas.card-preview {
   font-weight: 800;
 }
 
+.sched-status-cancelled {
+  color: #64748b;
+  font-weight: 700;
+}
+
 .btn-connect-submit {
   display: inline-flex !important;
   align-items: center;
   justify-content: center;
   width: 100%;
   min-height: 44px;
-  visibility: visible !important;
-  touch-action: manipulation;
-  position: relative;
-  z-index: 2;
-}
-
-.btn-connect-submit:disabled {
-  opacity: 0.72;
-  visibility: visible !important;
 }
 
 .connect-status-box {
@@ -857,6 +854,7 @@ canvas.card-preview {
   accent-color: var(--emerald);
 }
 
+/* Guide Styles */
 .guide-wrap {
   display: flex;
   flex-direction: column;
@@ -895,12 +893,10 @@ canvas.card-preview {
   font-size: 0.81rem;
   font-weight: 700;
   cursor: pointer;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .guide-toc-btn:hover {
   background: #dcfce7;
-  border-color: #4ade80;
 }
 
 .app-shell .guide-section {
@@ -1077,23 +1073,6 @@ canvas.card-preview {
   color: #92400e;
 }
 
-.guide-license-box {
-  padding: 16px;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #dcfce7 0%, #f0fdf4 55%, #ffffff 100%);
-  border: 1.5px solid #86efac;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.guide-license-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
 .guide-link-btn {
   display: inline-flex;
   align-items: center;
@@ -1101,21 +1080,31 @@ canvas.card-preview {
   text-decoration: none;
 }
 
-.guide-checklist {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.faq-list {
+  display: flex;
+  flex-direction: column;
   gap: 10px;
+  margin-top: 8px;
 }
 
-.guide-check-item {
-  padding: 10px 12px;
-  border-radius: 9px;
-  border: 1px solid var(--border-hairline);
+.faq-item {
+  padding: 12px 14px;
+  border-radius: 10px;
   background: #f4faf6;
+  border: 1px solid var(--border-hairline);
+}
+
+.faq-item h4 {
+  margin: 0 0 6px;
+  font-size: 0.9rem;
+  color: #14532d;
+}
+
+.faq-item p {
+  margin: 0;
   font-size: 0.84rem;
-  font-weight: 600;
-  color: var(--text-main);
-  line-height: 1.6;
+  line-height: 1.65;
+  color: var(--text-secondary);
 }
 
 @media (max-width: 960px) {
@@ -1136,8 +1125,8 @@ canvas.card-preview {
     min-height: 42px;
   }
   .field-grid-2,
-  .guide-copy-grid,
-  .guide-checklist {
+  .field-grid-3,
+  .guide-copy-grid {
     grid-template-columns: 1fr;
   }
   .guide-section-toggle {
